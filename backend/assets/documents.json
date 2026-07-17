@@ -1,0 +1,237 @@
+[
+  {
+    "id": "mnda",
+    "name": "Mutual Non-Disclosure Agreement",
+    "description": "Mutual NDA covering confidentiality obligations for both parties sharing sensitive information.",
+    "templateFile": "Mutual-NDA.md",
+    "parties": [
+      { "key": "party1", "label": "Party 1" },
+      { "key": "party2", "label": "Party 2" }
+    ],
+    "fields": [
+      { "key": "purpose", "label": "Purpose", "kind": "text", "aiHint": "Why confidential information is being shared between the parties, in the user's own words" },
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "mndaTerm", "label": "MNDA Term", "kind": "text", "aiHint": "How long the MNDA lasts, e.g. '1 year from the Effective Date' or 'Continues until terminated'" },
+      { "key": "confidentialityTerm", "label": "Term of Confidentiality", "kind": "text", "aiHint": "How long confidential information stays protected, e.g. '3 years from the Effective Date' or 'In perpetuity'" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "jurisdiction", "label": "Jurisdiction", "kind": "text", "aiHint": "The city or county and state whose courts handle disputes" },
+      { "key": "modifications", "label": "MNDA Modifications", "kind": "text", "aiHint": "Any modifications to the standard MNDA terms the user asked for" }
+    ]
+  },
+  {
+    "id": "csa",
+    "name": "Cloud Service Agreement",
+    "description": "Agreement for selling and buying cloud software and SaaS products.",
+    "templateFile": "CSA.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "orderDate", "label": "Order Date", "kind": "date", "aiHint": "The date of the Order Form" },
+      { "key": "subscriptionPeriod", "label": "Subscription Period", "kind": "text", "aiHint": "Length of the subscription term, e.g. '12 months'" },
+      { "key": "technicalSupport", "label": "Technical Support", "kind": "text", "aiHint": "The technical support the Provider will provide" },
+      { "key": "nonRenewalNoticeDate", "label": "Non-Renewal Notice Date", "kind": "text", "aiHint": "How far before the end of a Subscription Period a party must give notice to avoid auto-renewal" },
+      { "key": "paymentProcess", "label": "Payment Process", "kind": "text", "aiHint": "How and when the Customer pays the fees" },
+      { "key": "useLimitations", "label": "Use Limitations", "kind": "text", "aiHint": "Any limits on the Customer's use of the Cloud Service" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" },
+      { "key": "generalCapAmount", "label": "General Cap Amount", "kind": "text", "aiHint": "The general limit on liability" },
+      { "key": "increasedCapAmount", "label": "Increased Cap Amount", "kind": "text", "aiHint": "Any higher liability cap for specified claims" },
+      { "key": "increasedClaims", "label": "Increased Claims", "kind": "text", "aiHint": "Claim types subject to the increased liability cap" },
+      { "key": "unlimitedClaims", "label": "Unlimited Claims", "kind": "text", "aiHint": "Claim types with unlimited liability" },
+      { "key": "providerCoveredClaims", "label": "Provider Covered Claims", "kind": "text", "aiHint": "Claims the Provider will indemnify the Customer against" },
+      { "key": "customerCoveredClaims", "label": "Customer Covered Claims", "kind": "text", "aiHint": "Claims the Customer will indemnify the Provider against" },
+      { "key": "additionalWarranties", "label": "Additional Warranties", "kind": "text", "aiHint": "Any additional warranties beyond the standard terms" }
+    ]
+  },
+  {
+    "id": "dpa",
+    "name": "Data Processing Agreement",
+    "description": "Agreement governing processing of personal data by a service provider on behalf of a controller (GDPR and similar laws).",
+    "templateFile": "DPA.md",
+    "parties": [
+      { "key": "customer", "label": "Customer (Controller)" },
+      { "key": "provider", "label": "Provider (Processor)" }
+    ],
+    "fields": [
+      { "key": "categoriesOfDataSubjects", "label": "Categories of Data Subjects", "kind": "text", "aiHint": "Whose personal data is processed, e.g. 'Customer's end users and employees'" },
+      { "key": "categoriesOfPersonalData", "label": "Categories of Personal Data", "kind": "text", "aiHint": "The types of personal data processed" },
+      { "key": "natureAndPurposeOfProcessing", "label": "Nature and Purpose of Processing", "kind": "text", "aiHint": "What the processing is for" },
+      { "key": "durationOfProcessing", "label": "Duration of Processing", "kind": "text", "aiHint": "How long processing lasts" },
+      { "key": "frequencyOfTransfer", "label": "Frequency of Transfer", "kind": "text", "aiHint": "How often personal data is transferred, e.g. 'continuous'" },
+      { "key": "specialCategoryData", "label": "Special Category Data", "kind": "text", "aiHint": "Any special category (sensitive) data processed" },
+      { "key": "specialCategorySafeguards", "label": "Special Category Data Restrictions or Safeguards", "kind": "text", "aiHint": "Restrictions or safeguards for special category data" },
+      { "key": "approvedSubprocessors", "label": "Approved Subprocessors", "kind": "text", "aiHint": "Subprocessors the Provider is approved to use" },
+      { "key": "providerSecurityContact", "label": "Provider Security Contact", "kind": "text", "aiHint": "The Provider's security contact details" },
+      { "key": "securityPolicy", "label": "Security Policy", "kind": "text", "aiHint": "The security policy that applies, or a link to it" },
+      { "key": "governingMemberState", "label": "Governing Member State", "kind": "text", "aiHint": "The governing EU member state for data protection purposes" }
+    ]
+  },
+  {
+    "id": "psa",
+    "name": "Professional Services Agreement",
+    "description": "Agreement for professional services such as consulting, implementation, and custom development work.",
+    "templateFile": "psa.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "sowTerm", "label": "SOW Term", "kind": "text", "aiHint": "The term of the Statement of Work" },
+      { "key": "securityPolicy", "label": "Security Policy", "kind": "text", "aiHint": "The security policy that applies, or a link to it" },
+      { "key": "insuranceMinimums", "label": "Insurance Minimums", "kind": "text", "aiHint": "Minimum insurance the Provider must carry" },
+      { "key": "customerPolicies", "label": "Customer Policies", "kind": "text", "aiHint": "Customer policies the Provider must follow" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" },
+      { "key": "generalCapAmount", "label": "General Cap Amount", "kind": "text", "aiHint": "The general limit on liability" },
+      { "key": "increasedCapAmount", "label": "Increased Cap Amount", "kind": "text", "aiHint": "Any higher liability cap for specified claims" },
+      { "key": "increasedClaims", "label": "Increased Claims", "kind": "text", "aiHint": "Claim types subject to the increased liability cap" },
+      { "key": "unlimitedClaims", "label": "Unlimited Claims", "kind": "text", "aiHint": "Claim types with unlimited liability" },
+      { "key": "providerCoveredClaims", "label": "Provider Covered Claims", "kind": "text", "aiHint": "Claims the Provider will indemnify the Customer against" },
+      { "key": "customerCoveredClaims", "label": "Customer Covered Claims", "kind": "text", "aiHint": "Claims the Customer will indemnify the Provider against" },
+      { "key": "additionalWarranties", "label": "Additional Warranties", "kind": "text", "aiHint": "Any additional warranties beyond the standard terms" }
+    ]
+  },
+  {
+    "id": "sla",
+    "name": "Service Level Agreement",
+    "description": "Service level agreement used alongside a Cloud Service Agreement, defining uptime and response commitments.",
+    "templateFile": "sla.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "targetUptime", "label": "Target Uptime", "kind": "text", "aiHint": "The uptime commitment, e.g. '99.9%'" },
+      { "key": "targetResponseTime", "label": "Target Response Time", "kind": "text", "aiHint": "The support response time commitment" },
+      { "key": "supportChannel", "label": "Support Channel", "kind": "text", "aiHint": "Where support requests are submitted" },
+      { "key": "uptimeCredit", "label": "Uptime Credit", "kind": "text", "aiHint": "The service credit for missing the uptime target" },
+      { "key": "responseTimeCredit", "label": "Response Time Credit", "kind": "text", "aiHint": "The service credit for missing the response time target" },
+      { "key": "scheduledDowntime", "label": "Scheduled Downtime", "kind": "text", "aiHint": "Any scheduled/maintenance downtime excluded from uptime" },
+      { "key": "subscriptionPeriod", "label": "Subscription Period", "kind": "text", "aiHint": "The subscription term this SLA applies to" }
+    ]
+  },
+  {
+    "id": "design-partner",
+    "name": "Design Partner Agreement",
+    "description": "Agreement for early-stage design partnerships governing feedback, IP, and confidentiality during product development.",
+    "templateFile": "design-partner-agreement.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "partner", "label": "Partner" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "term", "label": "Term", "kind": "text", "aiHint": "How long the agreement lasts" },
+      { "key": "fees", "label": "Fees", "kind": "text", "aiHint": "Any fees the Partner pays, if any" },
+      { "key": "program", "label": "Program", "kind": "text", "aiHint": "A description of the design partner program" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" }
+    ]
+  },
+  {
+    "id": "software-license",
+    "name": "Software License Agreement",
+    "description": "Agreement for licensing on-premise or downloadable software.",
+    "templateFile": "Software-License-Agreement.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "orderDate", "label": "Order Date", "kind": "date", "aiHint": "The date of the Order Form" },
+      { "key": "subscriptionPeriod", "label": "Subscription Period", "kind": "text", "aiHint": "Length of the license term" },
+      { "key": "permittedUses", "label": "Permitted Uses", "kind": "text", "aiHint": "How the Customer may use the software" },
+      { "key": "licenseLimits", "label": "License Limits", "kind": "text", "aiHint": "Any limits on the license, e.g. seats or installs" },
+      { "key": "warrantyPeriod", "label": "Warranty Period", "kind": "text", "aiHint": "The length of any warranty period" },
+      { "key": "deletionProcedure", "label": "Deletion Procedure", "kind": "text", "aiHint": "How the software/data must be deleted on termination" },
+      { "key": "nonRenewalNoticeDate", "label": "Non-Renewal Notice Date", "kind": "text", "aiHint": "How far before the end of a term a party must give notice to avoid auto-renewal" },
+      { "key": "paymentProcess", "label": "Payment Process", "kind": "text", "aiHint": "How and when the Customer pays the fees" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" },
+      { "key": "generalCapAmount", "label": "General Cap Amount", "kind": "text", "aiHint": "The general limit on liability" },
+      { "key": "increasedCapAmount", "label": "Increased Cap Amount", "kind": "text", "aiHint": "Any higher liability cap for specified claims" },
+      { "key": "increasedClaims", "label": "Increased Claims", "kind": "text", "aiHint": "Claim types subject to the increased liability cap" },
+      { "key": "unlimitedClaims", "label": "Unlimited Claims", "kind": "text", "aiHint": "Claim types with unlimited liability" },
+      { "key": "providerCoveredClaims", "label": "Provider Covered Claims", "kind": "text", "aiHint": "Claims the Provider will indemnify the Customer against" },
+      { "key": "customerCoveredClaims", "label": "Customer Covered Claims", "kind": "text", "aiHint": "Claims the Customer will indemnify the Provider against" },
+      { "key": "additionalWarranties", "label": "Additional Warranties", "kind": "text", "aiHint": "Any additional warranties beyond the standard terms" }
+    ]
+  },
+  {
+    "id": "partnership",
+    "name": "Partnership Agreement",
+    "description": "Agreement for business partnerships governing referrals, co-selling, revenue sharing, and joint go-to-market.",
+    "templateFile": "Partnership-Agreement.md",
+    "parties": [
+      { "key": "company", "label": "Company" },
+      { "key": "partner", "label": "Partner" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "brandGuidelines", "label": "Brand Guidelines", "kind": "text", "aiHint": "The brand guidelines each party must follow, or a link to them" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" },
+      { "key": "generalCapAmount", "label": "General Cap Amount", "kind": "text", "aiHint": "The general limit on liability" },
+      { "key": "increasedCapAmount", "label": "Increased Cap Amount", "kind": "text", "aiHint": "Any higher liability cap for specified claims" },
+      { "key": "increasedClaims", "label": "Increased Claims", "kind": "text", "aiHint": "Claim types subject to the increased liability cap" },
+      { "key": "unlimitedClaims", "label": "Unlimited Claims", "kind": "text", "aiHint": "Claim types with unlimited liability" },
+      { "key": "companyCoveredClaims", "label": "Company Covered Claims", "kind": "text", "aiHint": "Claims the Company will indemnify the Partner against" },
+      { "key": "partnerCoveredClaims", "label": "Partner Covered Claims", "kind": "text", "aiHint": "Claims the Partner will indemnify the Company against" },
+      { "key": "additionalWarranties", "label": "Additional Warranties", "kind": "text", "aiHint": "Any additional warranties beyond the standard terms" }
+    ]
+  },
+  {
+    "id": "pilot",
+    "name": "Pilot Agreement",
+    "description": "Short-term agreement letting a prospective customer test a product or service before a longer-term deal.",
+    "templateFile": "Pilot-Agreement.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "effectiveDate", "label": "Effective Date", "kind": "date", "aiHint": "The date the agreement takes effect" },
+      { "key": "pilotPeriod", "label": "Pilot Period", "kind": "text", "aiHint": "How long the pilot runs" },
+      { "key": "governingLaw", "label": "Governing Law", "kind": "text", "aiHint": "The US state whose law governs the agreement" },
+      { "key": "chosenCourts", "label": "Chosen Courts", "kind": "text", "aiHint": "The courts where disputes will be brought" },
+      { "key": "generalCapAmount", "label": "General Cap Amount", "kind": "text", "aiHint": "The general limit on liability" }
+    ]
+  },
+  {
+    "id": "baa",
+    "name": "Business Associate Agreement",
+    "description": "HIPAA-compliant agreement between a covered entity and a business associate that handles protected health information.",
+    "templateFile": "BAA.md",
+    "parties": [
+      { "key": "company", "label": "Covered Entity (Company)" },
+      { "key": "provider", "label": "Business Associate (Provider)" }
+    ],
+    "fields": [
+      { "key": "baaEffectiveDate", "label": "BAA Effective Date", "kind": "date", "aiHint": "The date the BAA takes effect" },
+      { "key": "underlyingAgreement", "label": "Underlying Agreement", "kind": "text", "aiHint": "The agreement this BAA supports" },
+      { "key": "breachNotificationPeriod", "label": "Breach Notification Period", "kind": "text", "aiHint": "How quickly a breach must be reported" },
+      { "key": "limitations", "label": "Limitations", "kind": "text", "aiHint": "Any limitations on the Business Associate's use of PHI" }
+    ]
+  },
+  {
+    "id": "ai-addendum",
+    "name": "AI Addendum",
+    "description": "Addendum governing use of AI features within a product, covering training data use, output, and risk allocation.",
+    "templateFile": "AI-Addendum.md",
+    "parties": [
+      { "key": "provider", "label": "Provider" },
+      { "key": "customer", "label": "Customer" }
+    ],
+    "fields": [
+      { "key": "trainingData", "label": "Training Data", "kind": "text", "aiHint": "What Input/Output data the Provider may use to train models, if any" },
+      { "key": "trainingPurposes", "label": "Training Purposes", "kind": "text", "aiHint": "The purposes the Provider may train on the data for" },
+      { "key": "trainingRestrictions", "label": "Training Restrictions", "kind": "text", "aiHint": "Restrictions on training" },
+      { "key": "improvementRestrictions", "label": "Improvement Restrictions", "kind": "text", "aiHint": "Restrictions on non-training improvement of the AI system" }
+    ]
+  }
+]

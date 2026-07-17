@@ -1,12 +1,13 @@
 <script>
   import { parseSSEBlock } from '$lib/sse.js';
 
-  let { onFormData } = $props();
+  let { documentType, onDocumentType, onFormData } = $props();
 
   let messages = $state([
     {
       role: 'assistant',
-      content: "Hi! I'll help you put together a Mutual NDA. Let's start with you — what's your name, title, and company?",
+      content:
+        "Hi! I can help you create a legal document — an NDA, cloud service agreement, data processing agreement, and more. What kind of document do you need?",
     },
   ]);
   let input = $state('');
@@ -30,7 +31,7 @@
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ messages: history, documentType: documentType ?? '' }),
       });
       if (!res.ok) {
         throw new Error(`Chat request failed with status ${res.status}`);
@@ -57,6 +58,9 @@
             messages[assistantIndex].content += JSON.parse(data);
           } else if (event === 'replyDone') {
             extracting = true;
+          } else if (event === 'documentType') {
+            const { documentType: id } = JSON.parse(data);
+            if (id) onDocumentType(id);
           } else if (event === 'formData') {
             onFormData(JSON.parse(data));
           } else if (event === 'error') {

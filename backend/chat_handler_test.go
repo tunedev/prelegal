@@ -10,7 +10,13 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-func TestChatHandler_StreamsReplyThenFormData(t *testing.T) {
+// emptyMndaFormJSON is a valid, all-empty ExtractedDoc for the mnda spec.
+const emptyMndaFormJSON = `{"parties":{"party1":{"name":"","title":"","company":"","address":""},` +
+	`"party2":{"name":"","title":"","company":"","address":""}},` +
+	`"fields":{"purpose":"","effectiveDate":"","mndaTerm":"","confidentialityTerm":"",` +
+	`"governingLaw":"","jurisdiction":"","modifications":""}}`
+
+func TestChatHandler_StreamsReplyThenFormDataWhenDocumentChosen(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
@@ -23,13 +29,8 @@ func TestChatHandler_StreamsReplyThenFormData(t *testing.T) {
 			return
 		}
 
-		formJSON := `{"party1":{"name":"","title":"","company":"","address":""},` +
-			`"party2":{"name":"","title":"","company":"","address":""},` +
-			`"effectiveDate":"","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"","governingLaw":"","jurisdiction":"","modifications":""}`
 		resp := map[string]any{
-			"choices": []map[string]any{{"message": map[string]any{"content": formJSON}}},
+			"choices": []map[string]any{{"message": map[string]any{"content": emptyMndaFormJSON}}},
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
@@ -42,7 +43,7 @@ func TestChatHandler_StreamsReplyThenFormData(t *testing.T) {
 	e := echo.New()
 	e.POST("/api/chat", newChatHandler(client))
 
-	reqBody := `{"messages":[{"role":"user","content":"hi"}]}`
+	reqBody := `{"documentType":"mnda","messages":[{"role":"user","content":"hi"}]}`
 	req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(reqBody))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -66,7 +67,7 @@ func TestChatHandler_StreamsReplyThenFormData(t *testing.T) {
 	if !strings.Contains(out, "event: formData") {
 		t.Errorf("expected a formData event in output, got: %s", out)
 	}
-	if !strings.Contains(out, `"mndaTermType":"expires"`) {
+	if !strings.Contains(out, `"parties"`) {
 		t.Errorf("expected extracted form data JSON in output, got: %s", out)
 	}
 
@@ -75,6 +76,51 @@ func TestChatHandler_StreamsReplyThenFormData(t *testing.T) {
 	lastMessageIdx := strings.LastIndex(out, "event: message")
 	if !(lastMessageIdx < replyDoneIdx && replyDoneIdx < formDataIdx) {
 		t.Errorf("expected event order message -> replyDone -> formData, got: %s", out)
+	}
+}
+
+func TestChatHandler_EmitsDocumentTypeWhenNoDocumentChosen(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+
+		if stream, _ := body["stream"].(bool); stream {
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"I can help with that.\"}}]}\n\n"))
+			w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
+
+		resp := map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"content": `{"documentType":"csa"}`}}},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	client := newOpenRouterClient("test-key")
+	client.baseURL = server.URL
+
+	e := echo.New()
+	e.POST("/api/chat", newChatHandler(client))
+
+	reqBody := `{"messages":[{"role":"user","content":"I want a cloud service agreement"}]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(reqBody))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	e.ServeHTTP(rec, req)
+
+	out := rec.Body.String()
+	if !strings.Contains(out, "event: documentType") {
+		t.Errorf("expected a documentType event when no document is chosen yet, got: %s", out)
+	}
+	if !strings.Contains(out, `"documentType":"csa"`) {
+		t.Errorf("expected the classified document id in output, got: %s", out)
+	}
+	if strings.Contains(out, "event: formData") {
+		t.Errorf("did not expect a formData event before a document is chosen, got: %s", out)
 	}
 }
 
@@ -92,13 +138,8 @@ func TestChatHandler_EncodesMessageChunksContainingNewlines(t *testing.T) {
 			return
 		}
 
-		formJSON := `{"party1":{"name":"","title":"","company":"","address":""},` +
-			`"party2":{"name":"","title":"","company":"","address":""},` +
-			`"effectiveDate":"","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"","governingLaw":"","jurisdiction":"","modifications":""}`
 		resp := map[string]any{
-			"choices": []map[string]any{{"message": map[string]any{"content": formJSON}}},
+			"choices": []map[string]any{{"message": map[string]any{"content": emptyMndaFormJSON}}},
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
@@ -111,7 +152,7 @@ func TestChatHandler_EncodesMessageChunksContainingNewlines(t *testing.T) {
 	e := echo.New()
 	e.POST("/api/chat", newChatHandler(client))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(`{"messages":[{"role":"user","content":"hi"}]}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(`{"documentType":"mnda","messages":[{"role":"user","content":"hi"}]}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 

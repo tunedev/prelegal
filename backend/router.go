@@ -16,6 +16,8 @@ func newRouter(staticFS fs.FS, chatClient *OpenRouterClient) *echo.Echo {
 	e.Use(middleware.Recover())
 
 	e.GET("/api/health", healthHandler)
+	e.GET("/api/documents", documentsHandler)
+	e.GET("/api/documents/:id", documentHandler)
 	e.POST("/api/chat", newChatHandler(chatClient))
 
 	fileServer := http.FileServer(http.FS(staticFS))
