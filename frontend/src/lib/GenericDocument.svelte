@@ -94,6 +94,11 @@
       </tbody>
     </table>
   </section>
+
+  <footer class="disclaimer">
+    This document is a draft generated for convenience and does not constitute legal advice.
+    Have it reviewed by a qualified attorney before signing.
+  </footer>
 </div>
 
 <style>
@@ -194,5 +199,14 @@
   .signature-table .row-label {
     font-weight: bold;
     background-color: #f9f9f9;
+  }
+
+  .disclaimer {
+    margin-top: 28px;
+    padding-top: 12px;
+    border-top: 1px solid #ccc;
+    font-size: 8pt;
+    font-style: italic;
+    color: #666;
   }
 </style>
