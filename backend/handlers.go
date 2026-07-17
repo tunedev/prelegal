@@ -14,13 +14,15 @@ func healthHandler(c echo.Context) error {
 }
 
 type chatRequest struct {
-	Messages []ChatMessage `json:"messages"`
+	Messages     []ChatMessage `json:"messages"`
+	DocumentType string        `json:"documentType"`
 }
 
-// newChatHandler returns an Echo handler that streams a conversational
-// reply as SSE "message" events, then a "replyDone" marker once the reply
-// is complete, then one final "formData" event with the current
-// best-guess NDA field values extracted from the conversation.
+// newChatHandler returns an Echo handler that streams a conversational reply
+// as SSE "message" events, a "replyDone" marker, and then one final event:
+// while no document is chosen it emits a "documentType" event with the
+// classified document; once a document is chosen it emits a "formData" event
+// with the current best-guess field values for that document.
 func newChatHandler(client *OpenRouterClient) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req chatRequest
@@ -34,7 +36,13 @@ func newChatHandler(client *OpenRouterClient) echo.HandlerFunc {
 		res.Header().Set("Connection", "keep-alive")
 		res.WriteHeader(http.StatusOK)
 
-		replyMessages := append([]ChatMessage{{Role: "system", Content: chatSystemPrompt}}, req.Messages...)
+		spec, chosen := lookupDocument(req.DocumentType)
+		systemPrompt := selectionSystemPrompt()
+		if chosen {
+			systemPrompt = gatheringSystemPrompt(spec)
+		}
+
+		replyMessages := append([]ChatMessage{{Role: "system", Content: systemPrompt}}, req.Messages...)
 		reply, err := client.StreamChatReply(c.Request().Context(), replyMessages, func(chunk string) {
 			writeSSEString(res, "message", chunk)
 		})
@@ -46,27 +54,87 @@ func newChatHandler(client *OpenRouterClient) echo.HandlerFunc {
 		writeSSE(res, "replyDone", "{}")
 
 		transcript := append(req.Messages, ChatMessage{Role: "assistant", Content: reply})
-		extractMessages := append([]ChatMessage{{Role: "system", Content: extractSystemPrompt}}, transcript...)
-		formData, err := client.ExtractFormData(c.Request().Context(), extractMessages)
-		if err != nil {
-			log.Printf("chat: extracting form data failed: %v", err)
-			writeSSEString(res, "error", err.Error())
-			return nil
+		if chosen {
+			emitFormData(c, res, client, transcript, spec)
+		} else {
+			emitDocumentType(c, res, client, transcript)
 		}
-
-		formJSON, err := json.Marshal(formData)
-		if err != nil {
-			return nil
-		}
-		writeSSE(res, "formData", string(formJSON))
-
 		return nil
 	}
 }
 
+// emitDocumentType classifies which document the user wants and sends it as a
+// "documentType" event so the client can lock in and load that document.
+func emitDocumentType(c echo.Context, res *echo.Response, client *OpenRouterClient, transcript []ChatMessage) {
+	messages := append([]ChatMessage{{Role: "system", Content: classifySystemPrompt()}}, transcript...)
+	docType, err := client.ClassifyDocument(c.Request().Context(), messages)
+	if err != nil {
+		log.Printf("chat: classifying document failed: %v", err)
+		writeSSEString(res, "error", err.Error())
+		return
+	}
+	payload, _ := json.Marshal(map[string]string{"documentType": docType})
+	writeSSE(res, "documentType", string(payload))
+}
+
+// emitFormData extracts the current field values for the chosen document and
+// sends them as a "formData" event.
+func emitFormData(c echo.Context, res *echo.Response, client *OpenRouterClient, transcript []ChatMessage, spec DocumentSpec) {
+	messages := append([]ChatMessage{{Role: "system", Content: extractionSystemPrompt(spec)}}, transcript...)
+	data, err := client.ExtractDoc(c.Request().Context(), messages, spec)
+	if err != nil {
+		log.Printf("chat: extracting form data failed: %v", err)
+		writeSSEString(res, "error", err.Error())
+		return
+	}
+	formJSON, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	writeSSE(res, "formData", string(formJSON))
+}
+
+// documentsHandler returns the catalog of supported documents.
+func documentsHandler(c echo.Context) error {
+	type item struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	items := make([]item, 0, len(documentSpecs))
+	for _, d := range documentSpecs {
+		items = append(items, item{ID: d.ID, Name: d.Name, Description: d.Description})
+	}
+	return c.JSON(http.StatusOK, items)
+}
+
+// documentHandler returns one document's parties, fields, and rendered
+// standard-terms HTML for the preview.
+func documentHandler(c echo.Context) error {
+	spec, ok := lookupDocument(c.Param("id"))
+	if !ok {
+		return c.JSON(http.StatusNotFound, map[string]string{"error": "unknown document"})
+	}
+	md, err := templateMarkdown(spec.TemplateFile)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "template unavailable"})
+	}
+	termsHTML, err := renderMarkdown(md)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "rendering template failed"})
+	}
+	return c.JSON(http.StatusOK, map[string]any{
+		"id":        spec.ID,
+		"name":      spec.Name,
+		"parties":   spec.Parties,
+		"fields":    spec.Fields,
+		"termsHtml": termsHTML,
+	})
+}
+
 // writeSSEString JSON-encodes value (so embedded newlines and other
-// characters can't break the single-line SSE data field or the
-// "\n\n" event-boundary protocol) and writes it as an SSE event.
+// characters can't break the single-line SSE data field or the "\n\n"
+// event-boundary protocol) and writes it as an SSE event.
 func writeSSEString(res *echo.Response, event, value string) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -75,8 +143,8 @@ func writeSSEString(res *echo.Response, event, value string) {
 	writeSSE(res, event, string(encoded))
 }
 
-// writeSSE writes data, which must already be safe to place on a single
-// line (e.g. JSON), as an SSE event and flushes it to the client.
+// writeSSE writes data, which must already be safe to place on a single line
+// (e.g. JSON), as an SSE event and flushes it to the client.
 func writeSSE(res *echo.Response, event, data string) {
 	fmt.Fprintf(res, "event: %s\ndata: %s\n\n", event, data)
 	res.Flush()

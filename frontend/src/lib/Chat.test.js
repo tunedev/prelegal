@@ -33,18 +33,17 @@ function controlledStream() {
   };
 }
 
+// renderChat renders Chat with sensible default props, letting each test
+// override just what it cares about.
+function renderChat(props = {}) {
+  return render(Chat, {
+    props: { documentType: '', onDocumentType: vi.fn(), onFormData: vi.fn(), ...props },
+  });
+}
+
 const sampleFormData = {
-  party1: { name: 'Alice', title: '', company: '', address: '' },
-  party2: { name: '', title: '', company: '', address: '' },
-  effectiveDate: '',
-  mndaTermType: 'expires',
-  mndaTermYears: 1,
-  confidentialityTermType: 'years',
-  confidentialityTermYears: 3,
-  purpose: '',
-  governingLaw: '',
-  jurisdiction: '',
-  modifications: '',
+  parties: { party1: { name: 'Alice', title: '', company: '', address: '' } },
+  fields: { purpose: '', governingLaw: '' },
 };
 
 beforeEach(() => {
@@ -52,22 +51,18 @@ beforeEach(() => {
 });
 
 describe('Chat', () => {
-  it('shows an initial greeting message', () => {
-    render(Chat, { props: { onFormData: vi.fn() } });
-    expect(screen.getByText(/Mutual NDA/i)).toBeInTheDocument();
+  it('shows an initial, document-agnostic greeting message', () => {
+    renderChat();
+    expect(screen.getByText(/what kind of document do you need/i)).toBeInTheDocument();
   });
 
-  it('sends the conversation to /api/chat, streams the reply, and reports extracted form data', async () => {
-    const onFormData = vi.fn();
+  it('sends the conversation and chosen documentType to /api/chat', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      body: fakeStream([
-        `event: message\ndata: ${JSON.stringify('Hi there')}\n\n`,
-        `event: formData\ndata: ${JSON.stringify(sampleFormData)}\n\n`,
-      ]),
+      body: fakeStream([`event: message\ndata: ${JSON.stringify('Hi there')}\n\n`]),
     });
 
-    render(Chat, { props: { onFormData } });
+    renderChat({ documentType: 'mnda' });
 
     const input = screen.getByPlaceholderText(/type your message/i);
     await fireEvent.input(input, { target: { value: "I'm Alice" } });
@@ -77,13 +72,65 @@ describe('Chat', () => {
       '/api/chat',
       expect.objectContaining({
         method: 'POST',
-        body: expect.stringContaining("I'm Alice"),
+        body: expect.stringContaining('"documentType":"mnda"'),
       })
     );
 
     await waitFor(() => {
       expect(screen.getByText('Hi there')).toBeInTheDocument();
     });
+  });
+
+  it('reports the classified document when the backend sends a documentType event', async () => {
+    const onDocumentType = vi.fn();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: fakeStream([
+        `event: message\ndata: ${JSON.stringify('Sure, a cloud service agreement.')}\n\n`,
+        `event: documentType\ndata: ${JSON.stringify({ documentType: 'csa' })}\n\n`,
+      ]),
+    });
+
+    renderChat({ onDocumentType });
+
+    await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'I need a CSA' } });
+    await fireEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    await waitFor(() => {
+      expect(onDocumentType).toHaveBeenCalledWith('csa');
+    });
+  });
+
+  it('ignores an empty documentType event (nothing chosen yet)', async () => {
+    const onDocumentType = vi.fn();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: fakeStream([`event: documentType\ndata: ${JSON.stringify({ documentType: '' })}\n\n`]),
+    });
+
+    renderChat({ onDocumentType });
+
+    await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hmm' } });
+    await fireEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    expect(onDocumentType).not.toHaveBeenCalled();
+  });
+
+  it('reports extracted form data once a document is chosen', async () => {
+    const onFormData = vi.fn();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: fakeStream([
+        `event: message\ndata: ${JSON.stringify('Got it.')}\n\n`,
+        `event: formData\ndata: ${JSON.stringify(sampleFormData)}\n\n`,
+      ]),
+    });
+
+    renderChat({ documentType: 'mnda', onFormData });
+
+    await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: "I'm Alice" } });
+    await fireEvent.click(screen.getByRole('button', { name: /send/i }));
 
     await waitFor(() => {
       expect(onFormData).toHaveBeenCalledWith(sampleFormData);
@@ -96,7 +143,7 @@ describe('Chat', () => {
       body: fakeStream([`event: error\ndata: ${JSON.stringify('upstream failed')}\n\n`]),
     });
 
-    render(Chat, { props: { onFormData: vi.fn() } });
+    renderChat();
 
     await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hi' } });
     await fireEvent.click(screen.getByRole('button', { name: /send/i }));
@@ -110,7 +157,7 @@ describe('Chat', () => {
   it('shows an error message when the network request itself fails', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('network down'));
 
-    render(Chat, { props: { onFormData: vi.fn() } });
+    renderChat();
 
     await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hi' } });
     await fireEvent.click(screen.getByRole('button', { name: /send/i }));
@@ -124,7 +171,7 @@ describe('Chat', () => {
   it('shows an error message when the response status is not ok', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
 
-    render(Chat, { props: { onFormData: vi.fn() } });
+    renderChat();
 
     await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hi' } });
     await fireEvent.click(screen.getByRole('button', { name: /send/i }));
@@ -138,7 +185,7 @@ describe('Chat', () => {
     const { stream, push, close } = controlledStream();
     global.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
 
-    render(Chat, { props: { onFormData: vi.fn() } });
+    renderChat();
 
     await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hi' } });
     await fireEvent.click(screen.getByRole('button', { name: /send/i }));
@@ -161,7 +208,7 @@ describe('Chat', () => {
     const onFormData = vi.fn();
     global.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
 
-    render(Chat, { props: { onFormData } });
+    renderChat({ documentType: 'mnda', onFormData });
 
     await fireEvent.input(screen.getByPlaceholderText(/type your message/i), { target: { value: 'hi' } });
     await fireEvent.click(screen.getByRole('button', { name: /send/i }));

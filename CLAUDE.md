@@ -7,7 +7,7 @@
 
 @catalog.json
 
-The AI chat is not yet implemented — see Implementation Status below for what currently exists.
+The AI chat is implemented — see Implementation Status below for what currently exists.
 
 ## Development process
 ---
@@ -62,4 +62,6 @@ Backend available at http://localhost:8000
 - **PL-1 (done)**: Mutual NDA creator frontend (SvelteKit), form-driven, PDF export via browser print.
 - **PL-2 (done)**: CommonPaper legal document template dataset added to `templates/`.
 - **PL-3 (done)**: V1 technical foundation — Go/Echo backend in `backend/`, SQLite recreated from scratch on each startup with a `users` table (schema only, no signup/signin endpoints yet), frontend statically built and embedded into the Go binary via `go:embed` with SPA fallback, single multi-stage `Dockerfile`, and start/stop scripts in `scripts/` for Mac/Linux/Windows. Login is currently fake: it sets a client-side flag and does not call the backend.
-- **Not yet built**: AI chat, OpenRouter integration, real signup/signin auth, and support for any document type other than the Mutual NDA.
+- **PL-4 (done)**: Freeform AI chat replacing the NDA form. Streaming OpenRouter reply over SSE plus a structured-output extraction pass that populates the document fields.
+- **PL-5 (done)**: Expanded to all supported document types via a data-driven registry (`backend/assets/documents.json` + embedded `backend/assets/templates/`). The chat first helps the user pick a document (explaining and offering the closest supported option when they ask for an unsupported one), then gathers that document's fields. Prompts and the extraction JSON schema are generated per document from the registry; the preview is one generic renderer (`GenericDocument.svelte`) that fills each template's server-rendered standard terms. Extracted values are normalized (proper nouns capitalized, job-title abbreviations like "CTO" expanded to "Chief Technology Officer").
+- **Not yet built**: real signup/signin auth (login is still a client-side flag).

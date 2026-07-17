@@ -4,6 +4,7 @@ go 1.25.0
 
 require (
 	github.com/labstack/echo/v4 v4.15.4
+	github.com/yuin/goldmark v1.8.4
 	modernc.org/sqlite v1.53.0
 )
 

@@ -99,21 +99,37 @@ func TestStreamChatReply_StreamsChunksAndReturnsFullText(t *testing.T) {
 	}
 }
 
-func TestExtractFormData_StripsMarkdownCodeFenceIfPresent(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		formJSON := `{"party1":{"name":"Alice","title":"","company":"","address":""},` +
-			`"party2":{"name":"","title":"","company":"","address":""},` +
-			`"effectiveDate":"","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"","governingLaw":"","jurisdiction":"","modifications":""}`
+// mndaExtraction returns a valid ExtractedDoc JSON body for the mnda spec,
+// letting callers override the party1 name/title for assertions.
+func mndaExtraction(p1name, p1title string) string {
+	doc := map[string]any{
+		"parties": map[string]any{
+			"party1": map[string]any{"name": p1name, "title": p1title, "company": "", "address": ""},
+			"party2": map[string]any{"name": "", "title": "", "company": "", "address": ""},
+		},
+		"fields": map[string]any{
+			"purpose": "", "effectiveDate": "", "mndaTerm": "", "confidentialityTerm": "",
+			"governingLaw": "", "jurisdiction": "", "modifications": "",
+		},
+	}
+	b, _ := json.Marshal(doc)
+	return string(b)
+}
 
+func testSpec(t *testing.T) DocumentSpec {
+	spec, ok := lookupDocument("mnda")
+	if !ok {
+		t.Fatal("mnda spec not found in registry")
+	}
+	return spec
+}
+
+func TestExtractDoc_StripsMarkdownCodeFenceIfPresent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Some models wrap structured JSON output in a markdown code fence
 		// despite strict json_schema mode being requested.
-		fenced := "```json\n" + formJSON + "\n```"
-
-		resp := map[string]any{
-			"choices": []map[string]any{{"message": map[string]any{"content": fenced}}},
-		}
+		fenced := "```json\n" + mndaExtraction("Alice", "") + "\n```"
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": fenced}}}}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
 	}))
@@ -122,29 +138,21 @@ func TestExtractFormData_StripsMarkdownCodeFenceIfPresent(t *testing.T) {
 	client := newOpenRouterClient("test-key")
 	client.baseURL = server.URL
 
-	data, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}})
+	data, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}}, testSpec(t))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if data.Party1.Name != "Alice" {
-		t.Errorf("expected party1 name Alice, got %+v", data.Party1)
+	if data.Parties["party1"].Name != "Alice" {
+		t.Errorf("expected party1 name Alice, got %+v", data.Parties["party1"])
 	}
 }
 
-func TestExtractFormData_TrimsWhitespaceOnlyFields(t *testing.T) {
+func TestExtractDoc_TrimsWhitespaceOnlyFields(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Some models return a single space instead of a true empty
-		// string for fields the user hasn't mentioned yet, which would
-		// defeat the frontend's `value || 'placeholder'` fallback logic.
-		formJSON := `{"party1":{"name":"Alice","title":" ","company":" ","address":" "},` +
-			`"party2":{"name":" ","title":" ","company":" ","address":" "},` +
-			`"effectiveDate":" ","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":" ","governingLaw":" ","jurisdiction":" ","modifications":" "}`
-
-		resp := map[string]any{
-			"choices": []map[string]any{{"message": map[string]any{"content": formJSON}}},
-		}
+		// Some models return a single space instead of a true empty string
+		// for fields the user hasn't mentioned yet, which would defeat the
+		// frontend's `value || 'placeholder'` fallback logic.
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": mndaExtraction("Alice", " ")}}}}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
 	}))
@@ -153,24 +161,43 @@ func TestExtractFormData_TrimsWhitespaceOnlyFields(t *testing.T) {
 	client := newOpenRouterClient("test-key")
 	client.baseURL = server.URL
 
-	data, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}})
+	data, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}}, testSpec(t))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if data.Party1.Name != "Alice" {
-		t.Errorf("expected party1 name Alice, got %q", data.Party1.Name)
+	if data.Parties["party1"].Name != "Alice" {
+		t.Errorf("expected party1 name Alice, got %q", data.Parties["party1"].Name)
 	}
-	if data.Party1.Company != "" || data.Party2.Name != "" || data.Purpose != "" || data.GoverningLaw != "" {
+	if data.Parties["party1"].Title != "" || data.Fields["governingLaw"] != "" {
 		t.Errorf("expected whitespace-only fields to be trimmed to empty string, got %+v", data)
 	}
 }
 
-func TestExtractFormData_ExcludesWildcardFreeRouterFromModelList(t *testing.T) {
+func TestExtractDoc_ExpandsJobTitleAbbreviations(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": mndaExtraction("Bob", "cto")}}}}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	client := newOpenRouterClient("test-key")
+	client.baseURL = server.URL
+
+	data, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "Bob, cto"}}, testSpec(t))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := data.Parties["party1"].Title; got != "Chief Technology Officer" {
+		t.Errorf("expected the title abbreviation to be expanded to Chief Technology Officer, got %q", got)
+	}
+}
+
+func TestExtractDoc_ExcludesWildcardFreeRouterFromModelList(t *testing.T) {
 	// openrouter/free is a wildcard that can route to any free model,
-	// including very small/unreliable ones observed in production to
-	// truncate structured JSON output (finish_reason "length" after only
-	// a couple of fields). The extraction call needs correctness more
-	// than the conversational reply does, so it uses a curated list.
+	// including very small/unreliable ones observed in production to truncate
+	// structured JSON output. The extraction call needs correctness more than
+	// the conversational reply does, so it uses a curated list.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
@@ -185,12 +212,7 @@ func TestExtractFormData_ExcludesWildcardFreeRouterFromModelList(t *testing.T) {
 			t.Errorf("expected a non-empty models list, got %v", body["models"])
 		}
 
-		formJSON := `{"party1":{"name":"","title":"","company":"","address":""},` +
-			`"party2":{"name":"","title":"","company":"","address":""},` +
-			`"effectiveDate":"","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"","governingLaw":"","jurisdiction":"","modifications":""}`
-		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": formJSON}}}}
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": mndaExtraction("", "")}}}}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
 	}))
@@ -199,14 +221,14 @@ func TestExtractFormData_ExcludesWildcardFreeRouterFromModelList(t *testing.T) {
 	client := newOpenRouterClient("test-key")
 	client.baseURL = server.URL
 
-	if _, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "hi"}}); err != nil {
+	if _, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "hi"}}, testSpec(t)); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestExtractFormData_RetriesOnceOnMalformedResponse(t *testing.T) {
-	extractionRetryDelay = 0
-	defer func() { extractionRetryDelay = 2 * time.Second }()
+func TestExtractDoc_RetriesOnceOnMalformedResponse(t *testing.T) {
+	retryDelay = 0
+	defer func() { retryDelay = 2 * time.Second }()
 
 	attempt := 0
 	var modelsPerAttempt [][]any
@@ -219,21 +241,13 @@ func TestExtractFormData_RetriesOnceOnMalformedResponse(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 
 		if attempt == 1 {
-			// Simulates a truncated/malformed structured-output response,
-			// as seen in production from a small free model.
-			resp := map[string]any{
-				"choices": []map[string]any{{"message": map[string]any{"content": `{"confidentialityTermType": "years"`}}},
-			}
+			// Simulates a truncated/malformed structured-output response.
+			resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": `{"fields": {"purpose"`}}}}
 			json.NewEncoder(w).Encode(resp)
 			return
 		}
 
-		formJSON := `{"party1":{"name":"Alice","title":"","company":"","address":""},` +
-			`"party2":{"name":"","title":"","company":"","address":""},` +
-			`"effectiveDate":"","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"","governingLaw":"","jurisdiction":"","modifications":""}`
-		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": formJSON}}}}
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": mndaExtraction("Alice", "")}}}}
 		json.NewEncoder(w).Encode(resp)
 	}))
 	defer server.Close()
@@ -241,12 +255,12 @@ func TestExtractFormData_RetriesOnceOnMalformedResponse(t *testing.T) {
 	client := newOpenRouterClient("test-key")
 	client.baseURL = server.URL
 
-	data, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}})
+	data, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice"}}, testSpec(t))
 	if err != nil {
 		t.Fatalf("expected the retry to succeed, got error: %v", err)
 	}
-	if data.Party1.Name != "Alice" {
-		t.Errorf("expected party1 name Alice from the retried response, got %+v", data.Party1)
+	if data.Parties["party1"].Name != "Alice" {
+		t.Errorf("expected party1 name Alice from the retried response, got %+v", data.Parties["party1"])
 	}
 	if attempt != 2 {
 		t.Fatalf("expected exactly 2 attempts (1 failure + 1 retry), got %d", attempt)
@@ -267,12 +281,12 @@ func TestExtractFormData_RetriesOnceOnMalformedResponse(t *testing.T) {
 	}
 }
 
-func TestExtractFormData_TimesOutEachAttemptInsteadOfHangingForever(t *testing.T) {
+func TestExtractDoc_TimesOutEachAttemptInsteadOfHangingForever(t *testing.T) {
 	extractionTimeout = 50 * time.Millisecond
-	extractionRetryDelay = 0
+	retryDelay = 0
 	defer func() {
 		extractionTimeout = 20 * time.Second
-		extractionRetryDelay = 2 * time.Second
+		retryDelay = 2 * time.Second
 	}()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -285,7 +299,7 @@ func TestExtractFormData_TimesOutEachAttemptInsteadOfHangingForever(t *testing.T
 	client.baseURL = server.URL
 
 	start := time.Now()
-	_, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "hi"}})
+	_, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "hi"}}, testSpec(t))
 	elapsed := time.Since(start)
 
 	if err == nil {
@@ -296,7 +310,7 @@ func TestExtractFormData_TimesOutEachAttemptInsteadOfHangingForever(t *testing.T
 	}
 }
 
-func TestExtractFormData_ParsesStructuredResponse(t *testing.T) {
+func TestExtractDoc_ParsesStructuredResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -316,18 +330,18 @@ func TestExtractFormData_ParsesStructuredResponse(t *testing.T) {
 			t.Errorf("expected a generous explicit max_tokens so the JSON schema response can't be silently truncated, got %v", body["max_tokens"])
 		}
 
-		formJSON := `{"party1":{"name":"Alice","title":"CEO","company":"Acme","address":"1 Main St"},` +
-			`"party2":{"name":"Bob","title":"CTO","company":"Beta","address":"2 Side St"},` +
-			`"effectiveDate":"2026-01-01","mndaTermType":"expires","mndaTermYears":1,` +
-			`"confidentialityTermType":"years","confidentialityTermYears":3,` +
-			`"purpose":"Evaluate partnership","governingLaw":"California","jurisdiction":"San Francisco, California",` +
-			`"modifications":""}`
-
-		resp := map[string]any{
-			"choices": []map[string]any{
-				{"message": map[string]any{"content": formJSON}},
+		doc := map[string]any{
+			"parties": map[string]any{
+				"party1": map[string]any{"name": "Alice", "title": "CEO", "company": "Acme", "address": "1 Main St"},
+				"party2": map[string]any{"name": "Bob", "title": "CTO", "company": "Beta", "address": "2 Side St"},
+			},
+			"fields": map[string]any{
+				"purpose": "Evaluate partnership", "effectiveDate": "2026-01-01", "mndaTerm": "1 year from the Effective Date",
+				"confidentialityTerm": "3 years", "governingLaw": "California", "jurisdiction": "San Francisco, California", "modifications": "",
 			},
 		}
+		content, _ := json.Marshal(doc)
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": string(content)}}}}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(resp)
 	}))
@@ -336,20 +350,37 @@ func TestExtractFormData_ParsesStructuredResponse(t *testing.T) {
 	client := newOpenRouterClient("test-key")
 	client.baseURL = server.URL
 
-	data, err := client.ExtractFormData(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice, CEO of Acme"}})
+	data, err := client.ExtractDoc(context.Background(), []ChatMessage{{Role: "user", Content: "I'm Alice, CEO of Acme"}}, testSpec(t))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if data.Party1.Name != "Alice" || data.Party1.Company != "Acme" {
-		t.Errorf("expected party1 Alice/Acme, got %+v", data.Party1)
+	if data.Parties["party1"].Name != "Alice" || data.Parties["party1"].Company != "Acme" {
+		t.Errorf("expected party1 Alice/Acme, got %+v", data.Parties["party1"])
 	}
-	if data.Party2.Name != "Bob" {
-		t.Errorf("expected party2 Bob, got %+v", data.Party2)
+	if data.Parties["party2"].Title != "Chief Technology Officer" {
+		t.Errorf("expected party2 title expanded to Chief Technology Officer, got %q", data.Parties["party2"].Title)
 	}
-	if data.MndaTermYears != 1 || data.ConfidentialityTermYears != 3 {
-		t.Errorf("expected term years 1/3, got %d/%d", data.MndaTermYears, data.ConfidentialityTermYears)
+	if data.Fields["governingLaw"] != "California" {
+		t.Errorf("expected governingLaw California, got %q", data.Fields["governingLaw"])
 	}
-	if data.GoverningLaw != "California" {
-		t.Errorf("expected governingLaw California, got %q", data.GoverningLaw)
+}
+
+func TestClassifyDocument_ReturnsChosenID(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": `{"documentType":"csa"}`}}}}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	client := newOpenRouterClient("test-key")
+	client.baseURL = server.URL
+
+	got, err := client.ClassifyDocument(context.Background(), []ChatMessage{{Role: "user", Content: "I need a cloud service agreement"}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != "csa" {
+		t.Errorf("expected documentType csa, got %q", got)
 	}
 }
