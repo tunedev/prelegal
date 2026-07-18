@@ -1,37 +1,64 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { isLoggedIn, login, logout, shouldRedirectToLogin } from './auth.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getCurrentUser, isPublicRoute, login, logout, shouldRedirectToLogin, signup } from './auth.js';
 
-describe('auth', () => {
-  beforeEach(() => {
-    localStorage.clear();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('route helpers', () => {
+  it('treats /login and /signup as public', () => {
+    expect(isPublicRoute('/login')).toBe(true);
+    expect(isPublicRoute('/signup')).toBe(true);
+    expect(isPublicRoute('/')).toBe(false);
   });
 
-  it('reports logged out when no session is stored', () => {
-    expect(isLoggedIn()).toBe(false);
-  });
-
-  it('reports logged in after login() is called', () => {
-    login();
-    expect(isLoggedIn()).toBe(true);
-  });
-
-  it('reports logged out after logout() is called', () => {
-    login();
-    logout();
-    expect(isLoggedIn()).toBe(false);
+  it('redirects when there is no user on a protected route', () => {
+    expect(shouldRedirectToLogin('/', null)).toBe(true);
+    expect(shouldRedirectToLogin('/login', null)).toBe(false);
+    expect(shouldRedirectToLogin('/', { email: 'a@b.com' })).toBe(false);
   });
 });
 
-describe('shouldRedirectToLogin', () => {
-  it('redirects when not logged in and not already on /login', () => {
-    expect(shouldRedirectToLogin('/', false)).toBe(true);
+describe('getCurrentUser', () => {
+  it('returns the user when /api/me is ok', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ email: 'a@b.com' }) });
+    expect(await getCurrentUser()).toEqual({ email: 'a@b.com' });
   });
 
-  it('does not redirect when already on /login', () => {
-    expect(shouldRedirectToLogin('/login', false)).toBe(false);
+  it('returns null when /api/me is unauthorized', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false });
+    expect(await getCurrentUser()).toBeNull();
+  });
+});
+
+describe('login and signup', () => {
+  it('posts credentials and resolves on success', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ email: 'a@b.com' }) });
+
+    await login('a@b.com', 'password123');
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/login',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ email: 'a@b.com', password: 'password123' }) })
+    );
   });
 
-  it('does not redirect when logged in', () => {
-    expect(shouldRedirectToLogin('/', true)).toBe(false);
+  it('throws the server error message on failure', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({ error: 'incorrect email or password' }) });
+    await expect(login('a@b.com', 'nope')).rejects.toThrow(/incorrect email or password/);
+  });
+
+  it('signup posts to /api/signup', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ email: 'a@b.com' }) });
+    await signup('a@b.com', 'password123');
+    expect(global.fetch).toHaveBeenCalledWith('/api/signup', expect.objectContaining({ method: 'POST' }));
+  });
+});
+
+describe('logout', () => {
+  it('posts to /api/logout', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true });
+    await logout();
+    expect(global.fetch).toHaveBeenCalledWith('/api/logout', { method: 'POST' });
   });
 });

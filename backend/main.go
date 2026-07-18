@@ -35,6 +35,11 @@ func main() {
 	}
 	chatClient := newOpenRouterClient(apiKey)
 
-	e := newRouter(staticFS, chatClient)
-	log.Fatal(e.Start(":8000"))
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8000"
+	}
+
+	e := newRouter(staticFS, chatClient, db)
+	log.Fatal(e.Start(":" + port))
 }

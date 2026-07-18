@@ -9,12 +9,28 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const usersSchema = `
+const schema = `
 CREATE TABLE users (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	email TEXT NOT NULL UNIQUE,
 	password_hash TEXT NOT NULL,
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE sessions (
+	token TEXT PRIMARY KEY,
+	user_id INTEGER NOT NULL REFERENCES users(id),
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE documents (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id INTEGER NOT NULL REFERENCES users(id),
+	document_type TEXT NOT NULL,
+	title TEXT NOT NULL,
+	values_json TEXT NOT NULL,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );`
 
 // initDB removes any existing database file at path and creates a fresh
@@ -33,9 +49,9 @@ func initDB(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("opening db: %w", err)
 	}
 
-	if _, err := db.Exec(usersSchema); err != nil {
+	if _, err := db.Exec(schema); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("creating users table: %w", err)
+		return nil, fmt.Errorf("creating schema: %w", err)
 	}
 
 	return db, nil
